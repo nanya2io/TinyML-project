@@ -1,0 +1,7 @@
+streamlit==1.68.0
+ai-edge-litert==2.4.1
+numpy
+scipy
+pandas
+librosa
+soundfile

@@ -1,0 +1,59 @@
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#17130a;color:#fdf3d0}
+#w{padding:14px;max-width:900px}
+canvas{width:100%;border-radius:10px;background:#221c0e;display:block;margin-top:10px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch;margin-top:10px}
+.card{flex:1;min-width:220px;background:#221c0e;border-radius:10px;padding:12px}
+button{font-size:16px;padding:10px 18px;border:0;border-radius:8px;background:#ffc93c;color:#221c0e;cursor:pointer}
+.led{width:46px;height:46px;border-radius:50%;display:inline-block;background:#444;vertical-align:middle;margin-right:12px}
+#log{font:12px monospace;height:120px;overflow:hidden;color:#9f9;white-space:pre}
+</style>
+<div id="w">
+<button id="go">&#9654; Start the smart hive</button>
+<canvas id="hive" width="900" height="170"></canvas>
+<div class="row">
+ <div class="card"><b>Virtual ESP32 LED</b><p><span class="led" id="led"></span><span id="state">waiting</span></p></div>
+ <div class="card"><b>Beekeeper's phone</b><p id="phone">No alerts.</p></div>
+ <div class="card"><b>Serial monitor</b><div id="log"></div></div>
+</div>
+<canvas id="wave" width="900" height="80"></canvas>
+<canvas id="prob" width="900" height="130"></canvas>
+</div>
+<script>
+const D=__DATA__, $=id=>document.getElementById(id);
+const audio=new Audio("data:audio/wav;base64,"+D.wav);
+const hv=$("hive").getContext("2d"), wv=$("wave").getContext("2d"), pr=$("prob").getContext("2d");
+const bees=Array.from({length:28},(_,i)=>({a:Math.random()*6.28,r:30+Math.random()*110,s:.4+Math.random()}));
+let shown=-1,last=null;
+function draw(){
+ const t=audio.currentTime, red=last&&last.red, dur=D.wave.length/D.fps;
+ hv.clearRect(0,0,900,170);
+ hv.fillStyle="#c58a1c";for(let i=0;i<5;i++)hv.fillRect(400-(i<1?-12:0),30+i*25,i<1?76:100,22);
+ hv.fillStyle="#221c0e";hv.beginPath();hv.arc(450,135,11,0,7);hv.fill();
+ hv.font="22px serif";
+ const k=Math.floor(t*D.fps), loud=D.wave[k]||0;
+ bees.forEach(b=>{const a=b.a+performance.now()/1000*b.s*(red?3:1);
+  hv.fillText("\u{1F41D}",450+Math.cos(a)*b.r*1.8+Math.sin(a*7)*loud*9,88+Math.sin(a*1.7)*b.r*.55)});
+ wv.clearRect(0,0,900,80);wv.fillStyle="#ffc93c";
+ D.wave.forEach((v,i)=>{wv.globalAlpha=i<=k?1:.25;wv.fillRect(i*900/D.wave.length,40-v*38,2,v*76+1)});wv.globalAlpha=1;
+ pr.clearRect(0,0,900,130);pr.strokeStyle="#888";pr.beginPath();
+ const y=p=>120-p*105;pr.moveTo(0,y(D.th));pr.lineTo(900,y(D.th));pr.stroke();
+ pr.fillStyle="#fdf3d0";pr.font="12px system-ui";pr.fillText("P(queen missing), dashed line = alert threshold "+D.th.toFixed(2),8,12);
+ D.log.forEach((e,i)=>{if(e.t<=t+.02){
+  pr.fillStyle=e.p>=D.th?"#ff5c4d":"#5fd16a";pr.beginPath();pr.arc(e.t/dur*890,y(e.p),5,0,7);pr.fill();
+  if(i>shown){shown=i;last=e;
+   $("led").style.background=e.red?"#ff3b2f":"#35d04b";$("led").style.boxShadow="0 0 22px "+(e.red?"#ff3b2f":"#35d04b");
+   $("state").textContent=e.red?"RED: queen may be missing":"GREEN: queen present";
+   if(e.red)$("phone").textContent="⚠ Hive 1: queen may be missing. Please inspect. ("+e.t.toFixed(1)+" s)";
+   else $("phone").textContent="No alerts.";
+   $("log").textContent+="t="+e.t.toFixed(1)+"s p="+e.p.toFixed(3)+" LED="+(e.red?"RED":"GREEN")+"\n";
+   $("log").scrollTop=1e6;}}});
+ requestAnimationFrame(draw);
+}
+function startSim(){shown=-1;last=null;$("log").textContent="";$("phone").textContent="No alerts.";
+ $("state").textContent="listening";$("led").style.background="#444";$("led").style.boxShadow="none";audio.currentTime=0;
+ const p=audio.play();if(p&&p.catch)p.catch(()=>{$("state").textContent="click Start to play"});}
+$("go").onclick=startSim;
+if(D.autoplay)startSim();
+draw();
+</script>
